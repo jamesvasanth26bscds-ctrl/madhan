@@ -11,6 +11,7 @@ import { OceanCurrentSystem } from "./current.js";
 import { InteractableSystem } from "./interactables.js";
 import { TutorialSystem } from "./tutorial.js";
 import { CrumblingTileSystem } from "./crumblingTiles.js";
+import { TideBarrierSystem } from "./tideBarriers.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -38,6 +39,7 @@ class Game {
     // Level 1 objective & victory state
     this.level = 1;
     this.levelComplete = false;
+    this.levelFailed = false;
     this.victoryTimer = 0;
     this.victoryParticles = [];
     this.continueButtonRect = {
@@ -61,6 +63,7 @@ class Game {
     this.interactables = new InteractableSystem(this.groundY);
     this.tutorial = new TutorialSystem();
     this.crumblingTiles = new CrumblingTileSystem(this.groundY);
+    this.tideBarriers = new TideBarrierSystem(this.groundY);
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -148,6 +151,10 @@ class Game {
     this.keys.add(event.code);
 
     if (event.code === "Space" || event.code === "Enter") {
+      if (this.levelFailed) {
+        this.retryLevel();
+        return;
+      }
       if (this.levelComplete) {
         this.handleContinue();
         return;
@@ -236,6 +243,9 @@ class Game {
     this.interactables.update(dt, this.player, this.keys, this.capstan);
     this.barges.update(dt, this.capstan, this.oceanCurrent);
     this.crumblingTiles.update(dt, this.player);
+    if (!this.levelFailed && this.tideBarriers.update(dt, this.player)) {
+      this.levelFailed = true;
+    }
     const platforms = [
       ...this.environment.getPlatformColliders(),
       ...this.crumblingTiles.getColliders(),
@@ -301,12 +311,24 @@ class Game {
   handleContinue() {
     this.level = 2;
     this.levelComplete = false;
+    this.levelFailed = false;
     this.victoryParticles = [];
     this.barges.barges[0].x = 260;
     this.barges.barges[0].vx = 0;
     this.crumblingTiles.setActive(true);
+    this.tideBarriers.setActive(true);
     this.tutorial.currentStep = 0;
     this.tutorial.completed = true;
+  }
+
+  retryLevel() {
+    this.levelFailed = false;
+    this.player.x = LOGICAL_WIDTH * 0.25;
+    this.player.y = this.groundY;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.crumblingTiles.setActive(this.level >= 2);
+    this.tideBarriers.setActive(this.level >= 2);
   }
 
   /**
@@ -321,8 +343,9 @@ class Game {
     // 2. Heavy cargo barges
     this.barges.render(ctx);
 
-    // 3. Atoll-current capstan mechanism, crumbling tiles & interactive objects
+    // 3. Atoll-current capstan mechanism, crumbling tiles, tide barriers & interactive objects
     this.crumblingTiles.render(ctx);
+    this.tideBarriers.render(ctx);
     this.capstan.render(ctx);
     this.interactables.render(ctx);
 
@@ -335,7 +358,9 @@ class Game {
     this.tutorial.render(ctx, LOGICAL_WIDTH);
 
     // 6. State & Victory overlays
-    if (this.levelComplete) {
+    if (this.levelFailed) {
+      this.renderOverlay(ctx, "TIDE BARRIER HIT!", "Press SPACE or ENTER to Retry Level");
+    } else if (this.levelComplete) {
       this.renderVictoryOverlay(ctx);
     } else if (this.state === GameState.MENU) {
       this.renderOverlay(ctx, "2D SIDE-VIEW GAME", "Press SPACE or ENTER to Start");
