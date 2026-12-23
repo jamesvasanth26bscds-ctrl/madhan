@@ -13,6 +13,7 @@ import { TutorialSystem } from "./tutorial.js";
 import { CrumblingTileSystem } from "./crumblingTiles.js";
 import { TideBarrierSystem } from "./tideBarriers.js";
 import { GameHud } from "./hud.js";
+import { EffectsSystem } from "./effects.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -66,6 +67,7 @@ class Game {
     this.crumblingTiles = new CrumblingTileSystem(this.groundY);
     this.tideBarriers = new TideBarrierSystem(this.groundY);
     this.hud = new GameHud();
+    this.effects = new EffectsSystem();
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -86,6 +88,7 @@ class Game {
     window.addEventListener("keyup", this.handleKeyUp);
 
     this.canvas.addEventListener("mousedown", (e) => {
+      this.effects.unlockAudio();
       const pos = this.getLogicalMousePos(e);
       if (this.levelComplete && this.isPointInRect(pos, this.continueButtonRect)) {
         this.handleContinue();
@@ -150,6 +153,7 @@ class Game {
    * @param {KeyboardEvent} event
    */
   handleKeyDown(event) {
+    this.effects.unlockAudio();
     this.keys.add(event.code);
 
     if (event.code === "Space" || event.code === "Enter") {
@@ -241,13 +245,20 @@ class Game {
   update(dt) {
     this.environment.update(dt);
     this.oceanCurrent.update(dt);
+    const prevBounce = this.capstan.pawlBounce;
     this.capstan.update(dt, this.player, this.keys);
+    if (this.capstan.pawlBounce > 0.85 && prevBounce <= 0.85) {
+      this.effects.playRatchetClick();
+    }
     this.interactables.update(dt, this.player, this.keys, this.capstan);
     this.barges.update(dt, this.capstan, this.oceanCurrent);
     this.crumblingTiles.update(dt, this.player);
     if (!this.levelFailed && this.tideBarriers.update(dt, this.player)) {
       this.levelFailed = true;
+      this.effects.playFailure();
+      this.effects.triggerShake(10, 0.35);
     }
+    this.effects.update(dt);
     const platforms = [
       ...this.environment.getPlatformColliders(),
       ...this.crumblingTiles.getColliders(),
@@ -268,6 +279,7 @@ class Game {
       const leadBarge = this.barges.barges[0];
       this.levelComplete = true;
       this.victoryTimer = 0;
+      this.effects.playVictory();
       this.spawnVictoryParticles(leadBarge.x, leadBarge.baseY);
     }
 
@@ -342,6 +354,8 @@ class Game {
    */
   render() {
     const ctx = this.ctx;
+    ctx.save();
+    this.effects.applyShake(ctx);
 
     // 1. Bioluminescent underwater reef shelf environment
     this.environment.render(ctx);
@@ -390,6 +404,8 @@ class Game {
     } else if (this.state === GameState.PAUSED) {
       this.renderOverlay(ctx, "PAUSED", "Press P or ESC to Resume");
     }
+
+    ctx.restore();
   }
 
   renderLevel2Objective(ctx) {
