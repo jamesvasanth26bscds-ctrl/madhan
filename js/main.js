@@ -58,6 +58,26 @@ class Game {
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
 
+    this.canvas.addEventListener("mousedown", (e) => {
+      const pos = this.getLogicalMousePos(e);
+      this.capstan.onMouseDown(pos.x, pos.y);
+    });
+    window.addEventListener("mousemove", (e) => {
+      const pos = this.getLogicalMousePos(e);
+      this.capstan.onMouseMove(pos.x, pos.y);
+    });
+    window.addEventListener("mouseup", () => {
+      this.capstan.onMouseUp();
+    });
+    this.canvas.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        this.capstan.adjustTension(e.deltaY < 0 ? 0.06 : -0.06);
+      },
+      { passive: false }
+    );
+
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
   }
@@ -111,7 +131,23 @@ class Game {
       } else if (this.state === GameState.PAUSED) {
         this.state = GameState.PLAYING;
       }
+    } else if (event.code === "KeyC" && this.state === GameState.PLAYING) {
+      if (this.capstan.nearbyNode) {
+        this.capstan.toggleConnection();
+      }
     }
+  }
+
+  /**
+   * Convert client mouse coordinates to logical 1280x720 canvas coordinates.
+   * @param {MouseEvent} event
+   */
+  getLogicalMousePos(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+    };
   }
 
   /**

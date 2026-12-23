@@ -26,10 +26,68 @@ export class CapstanSystem {
     this.pawlBounce = 0;
     this.lastToothIndex = 0;
 
+    // Chain control state
+    this.isConnected = true;
+    this.tension = 0.55; // 0.1 (loose) to 1.0 (taut)
+    this.dragNode = null;
+    this.lastDragAngle = 0;
+
     // Interaction state
     this.interactRange = 75;
     this.nearbyNode = null;
     this.interactCooldown = 0;
+  }
+
+  /**
+   * Adjust chain tension within [0.1, 1.0].
+   * @param {number} delta
+   */
+  adjustTension(delta) {
+    this.tension = Math.max(0.1, Math.min(1.0, this.tension + delta));
+  }
+
+  /**
+   * Toggle whether the anchor chain connects the two capstan nodes.
+   */
+  toggleConnection() {
+    this.isConnected = !this.isConnected;
+  }
+
+  /**
+   * Handle mouse press in logical canvas coordinates.
+   */
+  onMouseDown(mx, my) {
+    for (const node of this.nodes) {
+      if (Math.hypot(mx - node.x, my - node.y) <= node.radius + 14) {
+        this.dragNode = node;
+        this.lastDragAngle = Math.atan2(my - node.y, mx - node.x);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Handle mouse drag to grab and rotate a capstan node.
+   */
+  onMouseMove(mx, my) {
+    if (!this.dragNode) return;
+    const currentAngle = Math.atan2(my - this.dragNode.y, mx - this.dragNode.x);
+    let deltaAngle = currentAngle - this.lastDragAngle;
+    if (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
+    if (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+
+    this.angle += deltaAngle;
+    this.chainOffset += deltaAngle * 28;
+    this.angularVelocity = deltaAngle * 20;
+    this.lastDragAngle = currentAngle;
+  }
+
+  /**
+   * Release grabbed capstan node.
+   */
+  onMouseUp() {
+    this.dragNode = null;
   }
 
   /**
@@ -68,16 +126,27 @@ export class CapstanSystem {
       this.interactCooldown = 0.25;
     }
 
-    // Gentle ambient atoll-current torque
-    const currentTorque = 0.35 + Math.sin(this.time * 1.1) * 0.15;
-    this.angularVelocity += currentTorque * dt;
+    // Keyboard chain tension controls ([ / ] or - / =)
+    if (keys.has("BracketLeft") || keys.has("Minus")) {
+      this.adjustTension(-0.45 * dt);
+    }
+    if (keys.has("BracketRight") || keys.has("Equal")) {
+      this.adjustTension(0.45 * dt);
+    }
 
-    // Mechanical damping (water resistance + gear friction)
-    this.angularVelocity *= Math.pow(0.18, dt);
+    // Skip ambient/damping integration while actively mouse-grabbed
+    if (!this.dragNode) {
+      // Gentle ambient atoll-current torque
+      const currentTorque = 0.35 + Math.sin(this.time * 1.1) * 0.15;
+      this.angularVelocity += currentTorque * dt;
 
-    // Advance rotation
-    this.angle += this.angularVelocity * dt;
-    this.chainOffset += this.angularVelocity * 28 * dt;
+      // Mechanical damping (water resistance + gear friction)
+      this.angularVelocity *= Math.pow(0.18, dt);
+
+      // Advance rotation
+      this.angle += this.angularVelocity * dt;
+      this.chainOffset += this.angularVelocity * 28 * dt;
+    }
 
     // Detect ratchet tooth click for pawl bounce animation
     const currentToothIndex = Math.floor(this.angle / this.ratchetStep);
@@ -112,7 +181,10 @@ export class CapstanSystem {
     }
 
     // Main catenary anchor chain connecting West and East capstan nodes
-    this.drawChainSegment(ctx, west.x, west.y + 6, east.x, east.y + 6, 36, this.chainOffset);
+    if (this.isConnected) {
+      const sag = (1 - this.tension) * 78;
+      this.drawChainSegment(ctx, west.x, west.y + 6, east.x, east.y + 6, sag, this.chainOffset);
+    }
   }
 
   /**
@@ -224,11 +296,11 @@ export class CapstanSystem {
 
   renderInteractPrompt(ctx, node) {
     ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
     ctx.strokeStyle = "#00f5d4";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(node.x - 58, node.y - 64, 116, 26, 6);
+    ctx.roundRect(node.x - 95, node.y - 78, 190, 42, 6);
     ctx.fill();
     ctx.stroke();
 
@@ -236,7 +308,14 @@ export class CapstanSystem {
     ctx.font = "600 12px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Press E to Crank", node.x, node.y - 51);
+    ctx.fillText("E: Crank | C: Connect/Drop", node.x, node.y - 64);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "500 11px system-ui, sans-serif";
+    ctx.fillText(
+      `Tension: ${Math.round(this.tension * 100)}% ([ / ] or Wheel)`,
+      node.x,
+      node.y - 47
+    );
     ctx.restore();
   }
 }
