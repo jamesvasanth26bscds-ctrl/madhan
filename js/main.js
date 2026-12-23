@@ -3,6 +3,8 @@
  * Handles responsive canvas sizing, game loop, FPS tracking, and initial game state.
  */
 
+import { ReefEnvironment } from "./environment.js";
+
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
 const TARGET_FPS = 60;
@@ -33,6 +35,7 @@ class Game {
 
     // Side-view world constants
     this.groundY = LOGICAL_HEIGHT - 120;
+    this.environment = new ReefEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT, this.groundY);
 
     // Bind methods
     this.handleResize = this.handleResize.bind(this);
@@ -115,6 +118,9 @@ class Game {
 
     if (this.state === GameState.PLAYING) {
       this.update(dt);
+    } else {
+      // Keep ambient underwater currents and bubbles gently moving on menu
+      this.environment.update(dt * 0.6);
     }
 
     this.render();
@@ -141,8 +147,7 @@ class Game {
    * @param {number} dt - Delta time in seconds
    */
   update(dt) {
-    // Future entity, physics, and camera updates go here
-    void dt;
+    this.environment.update(dt);
   }
 
   /**
@@ -151,25 +156,13 @@ class Game {
   render() {
     const ctx = this.ctx;
 
-    // 1. Sky background (2D side-view)
-    const skyGradient = ctx.createLinearGradient(0, 0, 0, this.groundY);
-    skyGradient.addColorStop(0, "#1a2436");
-    skyGradient.addColorStop(1, "#2d3f5e");
-    ctx.fillStyle = skyGradient;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, this.groundY);
+    // 1. Bioluminescent underwater reef shelf environment
+    this.environment.render(ctx);
 
-    // 2. Ground plane
-    ctx.fillStyle = "#2b3340";
-    ctx.fillRect(0, this.groundY, LOGICAL_WIDTH, LOGICAL_HEIGHT - this.groundY);
-
-    // Ground surface highlight
-    ctx.fillStyle = "#485970";
-    ctx.fillRect(0, this.groundY, LOGICAL_WIDTH, 4);
-
-    // 3. HUD (FPS & State)
+    // 2. HUD (FPS & State)
     this.renderHud(ctx);
 
-    // 4. State overlays
+    // 3. State overlays
     if (this.state === GameState.MENU) {
       this.renderOverlay(ctx, "2D SIDE-VIEW GAME", "Press SPACE or ENTER to Start");
     } else if (this.state === GameState.PAUSED) {
