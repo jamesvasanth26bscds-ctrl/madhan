@@ -10,6 +10,7 @@ import { BargeSystem } from "./barge.js";
 import { OceanCurrentSystem } from "./current.js";
 import { InteractableSystem } from "./interactables.js";
 import { TutorialSystem } from "./tutorial.js";
+import { CrumblingTileSystem } from "./crumblingTiles.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -35,6 +36,7 @@ class Game {
     this.rafId = null;
 
     // Level 1 objective & victory state
+    this.level = 1;
     this.levelComplete = false;
     this.victoryTimer = 0;
     this.victoryParticles = [];
@@ -58,6 +60,7 @@ class Game {
     this.oceanCurrent = new OceanCurrentSystem();
     this.interactables = new InteractableSystem(this.groundY);
     this.tutorial = new TutorialSystem();
+    this.crumblingTiles = new CrumblingTileSystem(this.groundY);
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -232,7 +235,12 @@ class Game {
     this.capstan.update(dt, this.player, this.keys);
     this.interactables.update(dt, this.player, this.keys, this.capstan);
     this.barges.update(dt, this.capstan, this.oceanCurrent);
-    this.player.update(dt, this.keys, this.environment.getPlatformColliders());
+    this.crumblingTiles.update(dt, this.player);
+    const platforms = [
+      ...this.environment.getPlatformColliders(),
+      ...this.crumblingTiles.getColliders(),
+    ];
+    this.player.update(dt, this.keys, platforms);
     this.tutorial.update({
       player: this.player,
       capstan: this.capstan,
@@ -291,12 +299,14 @@ class Game {
   }
 
   handleContinue() {
+    this.level = 2;
     this.levelComplete = false;
     this.victoryParticles = [];
     this.barges.barges[0].x = 260;
     this.barges.barges[0].vx = 0;
+    this.crumblingTiles.setActive(true);
     this.tutorial.currentStep = 0;
-    this.tutorial.completed = false;
+    this.tutorial.completed = true;
   }
 
   /**
@@ -311,7 +321,8 @@ class Game {
     // 2. Heavy cargo barges
     this.barges.render(ctx);
 
-    // 3. Atoll-current capstan mechanism & interactive objects
+    // 3. Atoll-current capstan mechanism, crumbling tiles & interactive objects
+    this.crumblingTiles.render(ctx);
     this.capstan.render(ctx);
     this.interactables.render(ctx);
 
@@ -398,7 +409,7 @@ class Game {
     ctx.fillText(`FPS: ${this.fps} / ${TARGET_FPS}`, 28, 26);
     ctx.fillStyle = "#94a3b8";
     ctx.font = "500 13px system-ui, sans-serif";
-    ctx.fillText(`Level 1 | ${this.state.toUpperCase()}`, 28, 46);
+    ctx.fillText(`Level ${this.level} | ${this.state.toUpperCase()}`, 28, 46);
     ctx.restore();
   }
 
