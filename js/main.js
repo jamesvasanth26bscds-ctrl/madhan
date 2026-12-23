@@ -4,6 +4,7 @@
  */
 
 import { ReefEnvironment } from "./environment.js";
+import { Player } from "./player.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -36,10 +37,13 @@ class Game {
     // Side-view world constants
     this.groundY = LOGICAL_HEIGHT - 120;
     this.environment = new ReefEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT, this.groundY);
+    this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
+    this.keys = new Set();
 
     // Bind methods
     this.handleResize = this.handleResize.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleKeyUp = this.handleKeyUp.bind(this);
     this.loop = this.loop.bind(this);
   }
 
@@ -50,6 +54,7 @@ class Game {
     this.handleResize();
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("keydown", this.handleKeyDown);
+    window.addEventListener("keyup", this.handleKeyUp);
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
@@ -92,6 +97,8 @@ class Game {
    * @param {KeyboardEvent} event
    */
   handleKeyDown(event) {
+    this.keys.add(event.code);
+
     if (event.code === "Space" || event.code === "Enter") {
       if (this.state === GameState.MENU) {
         this.state = GameState.PLAYING;
@@ -103,6 +110,14 @@ class Game {
         this.state = GameState.PLAYING;
       }
     }
+  }
+
+  /**
+   * Release key state.
+   * @param {KeyboardEvent} event
+   */
+  handleKeyUp(event) {
+    this.keys.delete(event.code);
   }
 
   /**
@@ -148,6 +163,7 @@ class Game {
    */
   update(dt) {
     this.environment.update(dt);
+    this.player.update(dt, this.keys);
   }
 
   /**
@@ -159,7 +175,10 @@ class Game {
     // 1. Bioluminescent underwater reef shelf environment
     this.environment.render(ctx);
 
-    // 2. HUD (FPS & State)
+    // 2. Player character
+    this.player.render(ctx);
+
+    // 3. HUD (FPS & State)
     this.renderHud(ctx);
 
     // 3. State overlays
