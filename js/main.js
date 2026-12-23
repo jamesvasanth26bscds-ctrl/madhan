@@ -261,7 +261,7 @@ class Game {
     ctx.fillText(`FPS: ${this.fps} / ${TARGET_FPS}`, 28, 26);
     ctx.fillStyle = "#94a3b8";
     ctx.font = "500 13px system-ui, sans-serif";
-    ctx.fillText(`State: ${this.state.toUpperCase()}`, 28, 46);
+    ctx.fillText(`Level 1 | ${this.state.toUpperCase()}`, 28, 46);
     ctx.restore();
   }
 

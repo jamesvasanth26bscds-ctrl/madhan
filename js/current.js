@@ -6,11 +6,11 @@
 
 export class OceanCurrentSystem {
   constructor() {
+    // Level 1: Gentle introductory currents only
     this.phases = [
-      { name: "Gentle East Drift", direction: 1, strength: 0.45, duration: 10 },
-      { name: "Opposing West Surge", direction: -1, strength: 1.15, duration: 12 },
-      { name: "Calm Atoll Eddy", direction: 1, strength: 0.2, duration: 8 },
-      { name: "Abyssal West Gale", direction: -1, strength: 1.65, duration: 11 },
+      { name: "Gentle East Drift", direction: 1, strength: 0.45, duration: 12 },
+      { name: "Calm Atoll Eddy", direction: 1, strength: 0.2, duration: 10 },
+      { name: "Mild West Drift", direction: -1, strength: 0.35, duration: 10 },
     ];
 
     this.phaseIndex = 0;

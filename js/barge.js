@@ -26,19 +26,6 @@ export class BargeSystem {
         hullColor: "#1e293b",
         label: "ORE-01 (1.8t)",
       },
-      {
-        id: "crystal-barge",
-        x: 780,
-        baseY: 315,
-        width: 175,
-        height: 48,
-        mass: 2400,
-        dragCoeff: 1.15,
-        vx: 0,
-        cargoColor: "#00f5d4",
-        hullColor: "#162436",
-        label: "CRYS-02 (2.4t)",
-      },
     ];
   }
 
