@@ -34,6 +34,17 @@ class Game {
     this.lastTimestamp = 0;
     this.rafId = null;
 
+    // Level 1 objective & victory state
+    this.levelComplete = false;
+    this.victoryTimer = 0;
+    this.victoryParticles = [];
+    this.continueButtonRect = {
+      x: LOGICAL_WIDTH / 2 - 90,
+      y: LOGICAL_HEIGHT / 2 + 52,
+      width: 180,
+      height: 44,
+    };
+
     // FPS tracking
     this.fps = 0;
     this.frameCount = 0;
@@ -68,6 +79,10 @@ class Game {
 
     this.canvas.addEventListener("mousedown", (e) => {
       const pos = this.getLogicalMousePos(e);
+      if (this.levelComplete && this.isPointInRect(pos, this.continueButtonRect)) {
+        this.handleContinue();
+        return;
+      }
       this.capstan.onMouseDown(pos.x, pos.y);
     });
     window.addEventListener("mousemove", (e) => {
@@ -130,6 +145,10 @@ class Game {
     this.keys.add(event.code);
 
     if (event.code === "Space" || event.code === "Enter") {
+      if (this.levelComplete) {
+        this.handleContinue();
+        return;
+      }
       if (this.state === GameState.MENU) {
         this.state = GameState.PLAYING;
       }
@@ -220,6 +239,64 @@ class Game {
       barges: this.barges,
       keys: this.keys,
     });
+
+    // Objective check: detect when ORE-01 reaches the East Dock
+    const barge = this.barges.barges[0];
+    if (!this.levelComplete && barge && barge.x >= this.tutorial.destinationX - 40) {
+      this.levelComplete = true;
+      this.victoryTimer = 0;
+      this.spawnVictoryParticles(barge.x, barge.baseY);
+    }
+
+    if (this.levelComplete) {
+      this.victoryTimer += dt;
+      this.updateVictoryParticles(dt);
+    }
+  }
+
+  spawnVictoryParticles(originX, originY) {
+    const colors = ["#00f5d4", "#38bdf8", "#ffbe0b", "#f472b6"];
+    this.victoryParticles = [];
+    for (let i = 0; i < 40; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 60 + Math.random() * 180;
+      this.victoryParticles.push({
+        x: originX,
+        y: originY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 60,
+        radius: 2.5 + Math.random() * 3.5,
+        color: colors[i % colors.length],
+        life: 1,
+      });
+    }
+  }
+
+  updateVictoryParticles(dt) {
+    for (const p of this.victoryParticles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life = Math.max(0, p.life - dt * 0.45);
+    }
+  }
+
+  isPointInRect(pos, rect) {
+    return (
+      pos.x >= rect.x &&
+      pos.x <= rect.x + rect.width &&
+      pos.y >= rect.y &&
+      pos.y <= rect.y + rect.height
+    );
+  }
+
+  handleContinue() {
+    this.levelComplete = false;
+    this.victoryParticles = [];
+    this.barges.barges[0].x = 260;
+    this.barges.barges[0].vx = 0;
+    this.tutorial.currentStep = 0;
+    this.tutorial.completed = false;
   }
 
   /**
@@ -246,12 +323,63 @@ class Game {
     this.oceanCurrent.render(ctx, LOGICAL_WIDTH);
     this.tutorial.render(ctx, LOGICAL_WIDTH);
 
-    // 3. State overlays
-    if (this.state === GameState.MENU) {
+    // 6. State & Victory overlays
+    if (this.levelComplete) {
+      this.renderVictoryOverlay(ctx);
+    } else if (this.state === GameState.MENU) {
       this.renderOverlay(ctx, "2D SIDE-VIEW GAME", "Press SPACE or ENTER to Start");
     } else if (this.state === GameState.PAUSED) {
       this.renderOverlay(ctx, "PAUSED", "Press P or ESC to Resume");
     }
+  }
+
+  renderVictoryOverlay(ctx) {
+    // Celebratory bioluminescent particles
+    ctx.save();
+    for (const p of this.victoryParticles) {
+      if (p.life <= 0) continue;
+      ctx.globalAlpha = p.life;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Victory modal
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 14, 20, 0.72)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    const pulse = 1 + Math.sin(this.victoryTimer * 4) * 0.03;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#00f5d4";
+    ctx.font = `700 ${Math.round(44 * pulse)}px system-ui, sans-serif`;
+    ctx.fillText("LEVEL 1 COMPLETE!", LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 44);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "400 18px system-ui, sans-serif";
+    ctx.fillText(
+      "ORE-01 safely docked at the East Reef.",
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2 + 4
+    );
+
+    // Continue button
+    const btn = this.continueButtonRect;
+    ctx.fillStyle = "#00f5d4";
+    ctx.beginPath();
+    ctx.roundRect(btn.x, btn.y, btn.width, btn.height, 8);
+    ctx.fill();
+
+    ctx.fillStyle = "#0b0e14";
+    ctx.font = "700 16px system-ui, sans-serif";
+    ctx.fillText("Continue", btn.x + btn.width / 2, btn.y + btn.height / 2);
+    ctx.restore();
   }
 
   /**
