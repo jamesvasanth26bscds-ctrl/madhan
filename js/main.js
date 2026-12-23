@@ -5,6 +5,7 @@
 
 import { ReefEnvironment } from "./environment.js";
 import { Player } from "./player.js";
+import { CapstanSystem } from "./capstan.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -37,6 +38,7 @@ class Game {
     // Side-view world constants
     this.groundY = LOGICAL_HEIGHT - 120;
     this.environment = new ReefEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT, this.groundY);
+    this.capstan = new CapstanSystem(this.groundY);
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -163,6 +165,7 @@ class Game {
    */
   update(dt) {
     this.environment.update(dt);
+    this.capstan.update(dt, this.player, this.keys);
     this.player.update(dt, this.keys, this.environment.getPlatformColliders());
   }
 
@@ -175,7 +178,10 @@ class Game {
     // 1. Bioluminescent underwater reef shelf environment
     this.environment.render(ctx);
 
-    // 2. Player character
+    // 2. Atoll-current capstan mechanism
+    this.capstan.render(ctx);
+
+    // 3. Player character
     this.player.render(ctx);
 
     // 3. HUD (FPS & State)
