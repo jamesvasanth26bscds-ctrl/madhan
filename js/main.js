@@ -6,6 +6,7 @@
 import { ReefEnvironment } from "./environment.js";
 import { Player } from "./player.js";
 import { CapstanSystem } from "./capstan.js";
+import { BargeSystem } from "./barge.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -39,6 +40,7 @@ class Game {
     this.groundY = LOGICAL_HEIGHT - 120;
     this.environment = new ReefEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT, this.groundY);
     this.capstan = new CapstanSystem(this.groundY);
+    this.barges = new BargeSystem(LOGICAL_WIDTH);
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -202,6 +204,7 @@ class Game {
   update(dt) {
     this.environment.update(dt);
     this.capstan.update(dt, this.player, this.keys);
+    this.barges.update(dt, this.capstan);
     this.player.update(dt, this.keys, this.environment.getPlatformColliders());
   }
 
@@ -214,7 +217,10 @@ class Game {
     // 1. Bioluminescent underwater reef shelf environment
     this.environment.render(ctx);
 
-    // 2. Atoll-current capstan mechanism
+    // 2. Heavy cargo barges
+    this.barges.render(ctx);
+
+    // 3. Atoll-current capstan mechanism
     this.capstan.render(ctx);
 
     // 3. Player character
