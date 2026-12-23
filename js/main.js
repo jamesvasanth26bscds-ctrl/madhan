@@ -163,7 +163,7 @@ class Game {
    */
   update(dt) {
     this.environment.update(dt);
-    this.player.update(dt, this.keys);
+    this.player.update(dt, this.keys, this.environment.getPlatformColliders());
   }
 
   /**

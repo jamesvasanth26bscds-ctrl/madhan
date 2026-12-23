@@ -33,11 +33,25 @@ export class Player {
     this.facing = 1; // 1 = right, -1 = left
     this.isGrounded = true;
 
-    // Movement tuning (underwater feel)
-    this.walkSpeed = 200;
-    this.runSpeed = 340;
-    this.jumpVelocity = -540;
-    this.gravity = 1150;
+    // Movement & physics tuning (underwater feel)
+    this.walkSpeed = 210;
+    this.runSpeed = 350;
+    this.groundAcceleration = 1650;
+    this.airAcceleration = 1050;
+    this.groundFriction = 1400;
+    this.airDrag = 320;
+
+    this.jumpVelocity = -560;
+    this.gravity = 1100;
+    this.fallGravityMultiplier = 1.25;
+    this.maxFallSpeed = 680;
+
+    // Responsive jump helpers
+    this.coyoteTimer = 0;
+    this.coyoteDuration = 0.1;
+    this.jumpBufferTimer = 0;
+    this.jumpBufferDuration = 0.1;
+    this.jumpWasHeld = false;
 
     // Animation state
     this.state = PlayerState.IDLE;
@@ -47,11 +61,12 @@ export class Player {
   }
 
   /**
-   * Update player physics, input, and animation state.
+   * Update player physics, input, collision detection, and animation state.
    * @param {number} dt - Delta time in seconds
    * @param {Set<string>} keys - Currently pressed key codes
+   * @param {Array<{x: number, y: number, width: number, height: number}>} [platforms=[]]
    */
-  update(dt, keys) {
+  update(dt, keys, platforms = []) {
     this.animTime += dt;
 
     // Handle interaction trigger (E or F)
@@ -67,40 +82,87 @@ export class Player {
     const moveLeft = keys.has("KeyA") || keys.has("ArrowLeft");
     const moveRight = keys.has("KeyD") || keys.has("ArrowRight");
     const isRunning = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const jumpPressed = keys.has("KeyW") || keys.has("ArrowUp") || keys.has("Space");
+    const jumpHeld = keys.has("KeyW") || keys.has("ArrowUp") || keys.has("Space");
+    const jumpJustPressed = jumpHeld && !this.jumpWasHeld;
+    this.jumpWasHeld = jumpHeld;
 
     let moveDir = 0;
     if (moveLeft) moveDir -= 1;
     if (moveRight) moveDir += 1;
 
+    // Acceleration & friction
+    const accel = this.isGrounded ? this.groundAcceleration : this.airAcceleration;
+    const friction = this.isGrounded ? this.groundFriction : this.airDrag;
+
     if (moveDir !== 0 && this.interactTimer <= 0) {
       this.facing = moveDir;
-      const speed = isRunning ? this.runSpeed : this.walkSpeed;
-      this.vx = moveDir * speed;
+      const targetVx = moveDir * (isRunning ? this.runSpeed : this.walkSpeed);
+      this.vx = this.moveToward(this.vx, targetVx, accel * dt);
     } else {
+      this.vx = this.moveToward(this.vx, 0, friction * dt);
+    }
+
+    // Coyote time & jump buffer
+    if (this.isGrounded) {
+      this.coyoteTimer = this.coyoteDuration;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
+
+    if (jumpJustPressed) {
+      this.jumpBufferTimer = this.jumpBufferDuration;
+    } else {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    }
+
+    // Execute jump if buffered and within coyote time
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0 && this.interactTimer <= 0) {
+      this.vy = this.jumpVelocity;
+      this.isGrounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+    }
+
+    // Variable jump height: cut upward velocity slightly if jump key released early
+    if (!jumpHeld && this.vy < -180) {
+      this.vy = this.moveToward(this.vy, -180, this.gravity * 2.2 * dt);
+    }
+
+    // Apply gravity (stronger when falling)
+    const activeGravity = this.vy > 0 ? this.gravity * this.fallGravityMultiplier : this.gravity;
+    this.vy = Math.min(this.maxFallSpeed, this.vy + activeGravity * dt);
+
+    // Horizontal movement & world bounds
+    this.x += this.vx * dt;
+    const halfW = this.width / 2;
+    if (this.x < halfW) {
+      this.x = halfW;
+      this.vx = 0;
+    } else if (this.x > this.worldWidth - halfW) {
+      this.x = this.worldWidth - halfW;
       this.vx = 0;
     }
 
-    // Jump
-    if (jumpPressed && this.isGrounded && this.interactTimer <= 0) {
-      this.vy = this.jumpVelocity;
-      this.isGrounded = false;
-    }
-
-    // Apply gravity
-    if (!this.isGrounded) {
-      this.vy += this.gravity * dt;
-    }
-
-    // Integrate position
-    this.x += this.vx * dt;
+    // Vertical movement & ground/platform collision detection
+    const prevY = this.y;
     this.y += this.vy * dt;
+    this.isGrounded = false;
 
-    // Clamp to world bounds
-    const halfW = this.width / 2;
-    this.x = Math.max(halfW, Math.min(this.worldWidth - halfW, this.x));
+    // Platform top collisions (one-way landing from above)
+    if (this.vy >= 0) {
+      for (const plat of platforms) {
+        const withinX = this.x + halfW * 0.65 > plat.x && this.x - halfW * 0.65 < plat.x + plat.width;
+        const crossedTop = prevY <= plat.y + 4 && this.y >= plat.y;
+        if (withinX && crossedTop) {
+          this.y = plat.y;
+          this.vy = 0;
+          this.isGrounded = true;
+          break;
+        }
+      }
+    }
 
-    // Ground collision
+    // Main reef shelf ground detection
     if (this.y >= this.groundY) {
       this.y = this.groundY;
       this.vy = 0;
@@ -112,11 +174,23 @@ export class Player {
       this.state = PlayerState.INTERACTING;
     } else if (!this.isGrounded) {
       this.state = this.vy < 0 ? PlayerState.JUMPING : PlayerState.FALLING;
-    } else if (Math.abs(this.vx) > 0) {
-      this.state = isRunning ? PlayerState.RUNNING : PlayerState.WALKING;
+    } else if (Math.abs(this.vx) > 12) {
+      this.state = isRunning && Math.abs(this.vx) > this.walkSpeed + 20
+        ? PlayerState.RUNNING
+        : PlayerState.WALKING;
     } else {
       this.state = PlayerState.IDLE;
     }
+  }
+
+  /**
+   * Smoothly move a value toward a target by at most maxDelta.
+   */
+  moveToward(current, target, maxDelta) {
+    if (Math.abs(target - current) <= maxDelta) {
+      return target;
+    }
+    return current + Math.sign(target - current) * maxDelta;
   }
 
   /**

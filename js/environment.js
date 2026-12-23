@@ -99,6 +99,19 @@ export class ReefEnvironment {
     ];
   }
 
+  /**
+   * Return AABB colliders for solid reef rock formations.
+   * @returns {Array<{x: number, y: number, width: number, height: number}>}
+   */
+  getPlatformColliders() {
+    return this.rocks.map((rock) => ({
+      x: rock.x - rock.width * 0.4,
+      y: this.groundY - rock.height * 0.85,
+      width: rock.width * 0.8,
+      height: rock.height * 0.85,
+    }));
+  }
+
   createCorals() {
     return [
       { type: "branch", x: 140, y: this.groundY - 28, scale: 1.0, color: "#ff4d9e", glow: "rgba(255, 77, 158, 0.45)" },
