@@ -43,15 +43,16 @@ export class BargeSystem {
   }
 
   /**
-   * Update barge physics: hauling force from capstan, atoll current, and water resistance.
+   * Update barge physics: hauling force from capstan, shifting ocean current, and water resistance.
    * @param {number} dt - Delta time in seconds
    * @param {{isConnected: boolean, tension: number, angularVelocity: number}} capstan
+   * @param {{getForce: () => number}} oceanCurrent
    */
-  update(dt, capstan) {
+  update(dt, capstan, oceanCurrent) {
     this.time += dt;
 
-    // Ambient atoll current force
-    const currentForce = 420 + Math.sin(this.time * 0.7) * 140;
+    // Shifting ocean current force
+    const currentForce = oceanCurrent ? oceanCurrent.getForce() : 420;
 
     // Hauling force from capstan rotation & chain tension
     let haulForce = 0;

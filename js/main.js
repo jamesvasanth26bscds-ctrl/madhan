@@ -7,6 +7,7 @@ import { ReefEnvironment } from "./environment.js";
 import { Player } from "./player.js";
 import { CapstanSystem } from "./capstan.js";
 import { BargeSystem } from "./barge.js";
+import { OceanCurrentSystem } from "./current.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -41,6 +42,7 @@ class Game {
     this.environment = new ReefEnvironment(LOGICAL_WIDTH, LOGICAL_HEIGHT, this.groundY);
     this.capstan = new CapstanSystem(this.groundY);
     this.barges = new BargeSystem(LOGICAL_WIDTH);
+    this.oceanCurrent = new OceanCurrentSystem();
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -203,8 +205,9 @@ class Game {
    */
   update(dt) {
     this.environment.update(dt);
+    this.oceanCurrent.update(dt);
     this.capstan.update(dt, this.player, this.keys);
-    this.barges.update(dt, this.capstan);
+    this.barges.update(dt, this.capstan, this.oceanCurrent);
     this.player.update(dt, this.keys, this.environment.getPlatformColliders());
   }
 
@@ -223,11 +226,12 @@ class Game {
     // 3. Atoll-current capstan mechanism
     this.capstan.render(ctx);
 
-    // 3. Player character
+    // 4. Player character
     this.player.render(ctx);
 
-    // 3. HUD (FPS & State)
+    // 5. HUD (FPS, State, and Ocean Current)
     this.renderHud(ctx);
+    this.oceanCurrent.render(ctx, LOGICAL_WIDTH);
 
     // 3. State overlays
     if (this.state === GameState.MENU) {
