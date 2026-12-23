@@ -258,12 +258,15 @@ class Game {
       keys: this.keys,
     });
 
-    // Objective check: detect when ORE-01 reaches the East Dock
-    const barge = this.barges.barges[0];
-    if (!this.levelComplete && barge && barge.x >= this.tutorial.destinationX - 40) {
+    // Objective check: detect when all active barges reach the East Dock
+    const allBargesDocked =
+      this.barges.barges.length > 0 &&
+      this.barges.barges.every((b) => b.x >= this.tutorial.destinationX - 40);
+    if (!this.levelComplete && allBargesDocked) {
+      const leadBarge = this.barges.barges[0];
       this.levelComplete = true;
       this.victoryTimer = 0;
-      this.spawnVictoryParticles(barge.x, barge.baseY);
+      this.spawnVictoryParticles(leadBarge.x, leadBarge.baseY);
     }
 
     if (this.levelComplete) {
@@ -353,10 +356,14 @@ class Game {
     // 4. Player character
     this.player.render(ctx);
 
-    // 5. HUD (FPS, State, Ocean Current, and Tutorial)
+    // 5. HUD (FPS, State, Ocean Current, and Tutorial / Level 2 Objective)
     this.renderHud(ctx);
     this.oceanCurrent.render(ctx, LOGICAL_WIDTH);
-    this.tutorial.render(ctx, LOGICAL_WIDTH);
+    if (this.level === 1) {
+      this.tutorial.render(ctx, LOGICAL_WIDTH);
+    } else {
+      this.renderLevel2Objective(ctx);
+    }
 
     // 6. State & Victory overlays
     if (this.levelFailed) {
@@ -368,6 +375,41 @@ class Game {
     } else if (this.state === GameState.PAUSED) {
       this.renderOverlay(ctx, "PAUSED", "Press P or ESC to Resume");
     }
+  }
+
+  renderLevel2Objective(ctx) {
+    const dockedCount = this.barges.barges.filter(
+      (b) => b.x >= this.tutorial.destinationX - 40
+    ).length;
+    const total = this.barges.barges.length;
+    const boxW = 540;
+    const boxH = 54;
+    const x = (LOGICAL_WIDTH - boxW) / 2;
+    const y = 16;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 20, 30, 0.78)";
+    ctx.strokeStyle = "rgba(255, 77, 158, 0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#ff4d9e";
+    ctx.font = "700 13px system-ui, sans-serif";
+    ctx.fillText(`LEVEL 2 OBJECTIVE — Docked: ${dockedCount}/${total}`, LOGICAL_WIDTH / 2, y + 9);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "400 12px system-ui, sans-serif";
+    ctx.fillText(
+      "Manage chain tension, dodge tide barriers & crumbling tiles, and haul both barges!",
+      LOGICAL_WIDTH / 2,
+      y + 29
+    );
+    ctx.restore();
   }
 
   renderVictoryOverlay(ctx) {
