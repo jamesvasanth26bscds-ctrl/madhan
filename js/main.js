@@ -12,6 +12,7 @@ import { InteractableSystem } from "./interactables.js";
 import { TutorialSystem } from "./tutorial.js";
 import { CrumblingTileSystem } from "./crumblingTiles.js";
 import { TideBarrierSystem } from "./tideBarriers.js";
+import { GameHud } from "./hud.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -64,6 +65,7 @@ class Game {
     this.tutorial = new TutorialSystem();
     this.crumblingTiles = new CrumblingTileSystem(this.groundY);
     this.tideBarriers = new TideBarrierSystem(this.groundY);
+    this.hud = new GameHud();
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -357,7 +359,20 @@ class Game {
     this.player.render(ctx);
 
     // 5. HUD (FPS, State, Ocean Current, and Tutorial / Level 2 Objective)
-    this.renderHud(ctx);
+    this.hud.render(ctx, {
+      level: this.level,
+      state: this.state,
+      fps: this.fps,
+      targetFps: TARGET_FPS,
+      player: this.player,
+      capstan: this.capstan,
+      barges: this.barges,
+      destinationX: this.tutorial.destinationX,
+      crumblingTiles: this.crumblingTiles,
+      tideBarriers: this.tideBarriers,
+      canvasWidth: LOGICAL_WIDTH,
+      canvasHeight: LOGICAL_HEIGHT,
+    });
     this.oceanCurrent.render(ctx, LOGICAL_WIDTH);
     if (this.level === 1) {
       this.tutorial.render(ctx, LOGICAL_WIDTH);
