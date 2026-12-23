@@ -8,6 +8,7 @@ import { Player } from "./player.js";
 import { CapstanSystem } from "./capstan.js";
 import { BargeSystem } from "./barge.js";
 import { OceanCurrentSystem } from "./current.js";
+import { InteractableSystem } from "./interactables.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -43,6 +44,7 @@ class Game {
     this.capstan = new CapstanSystem(this.groundY);
     this.barges = new BargeSystem(LOGICAL_WIDTH);
     this.oceanCurrent = new OceanCurrentSystem();
+    this.interactables = new InteractableSystem(this.groundY);
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -207,6 +209,7 @@ class Game {
     this.environment.update(dt);
     this.oceanCurrent.update(dt);
     this.capstan.update(dt, this.player, this.keys);
+    this.interactables.update(dt, this.player, this.keys, this.capstan);
     this.barges.update(dt, this.capstan, this.oceanCurrent);
     this.player.update(dt, this.keys, this.environment.getPlatformColliders());
   }
@@ -223,8 +226,9 @@ class Game {
     // 2. Heavy cargo barges
     this.barges.render(ctx);
 
-    // 3. Atoll-current capstan mechanism
+    // 3. Atoll-current capstan mechanism & interactive objects
     this.capstan.render(ctx);
+    this.interactables.render(ctx);
 
     // 4. Player character
     this.player.render(ctx);
