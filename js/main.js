@@ -9,6 +9,7 @@ import { CapstanSystem } from "./capstan.js";
 import { BargeSystem } from "./barge.js";
 import { OceanCurrentSystem } from "./current.js";
 import { InteractableSystem } from "./interactables.js";
+import { TutorialSystem } from "./tutorial.js";
 
 const LOGICAL_WIDTH = 1280;
 const LOGICAL_HEIGHT = 720;
@@ -45,6 +46,7 @@ class Game {
     this.barges = new BargeSystem(LOGICAL_WIDTH);
     this.oceanCurrent = new OceanCurrentSystem();
     this.interactables = new InteractableSystem(this.groundY);
+    this.tutorial = new TutorialSystem();
     this.player = new Player(LOGICAL_WIDTH * 0.25, this.groundY, LOGICAL_WIDTH);
     this.keys = new Set();
 
@@ -212,6 +214,12 @@ class Game {
     this.interactables.update(dt, this.player, this.keys, this.capstan);
     this.barges.update(dt, this.capstan, this.oceanCurrent);
     this.player.update(dt, this.keys, this.environment.getPlatformColliders());
+    this.tutorial.update({
+      player: this.player,
+      capstan: this.capstan,
+      barges: this.barges,
+      keys: this.keys,
+    });
   }
 
   /**
@@ -233,9 +241,10 @@ class Game {
     // 4. Player character
     this.player.render(ctx);
 
-    // 5. HUD (FPS, State, and Ocean Current)
+    // 5. HUD (FPS, State, Ocean Current, and Tutorial)
     this.renderHud(ctx);
     this.oceanCurrent.render(ctx, LOGICAL_WIDTH);
+    this.tutorial.render(ctx, LOGICAL_WIDTH);
 
     // 3. State overlays
     if (this.state === GameState.MENU) {
