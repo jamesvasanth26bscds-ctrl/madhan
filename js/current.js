@@ -22,6 +22,29 @@ export class OceanCurrentSystem {
   }
 
   /**
+   * Configure current phases for Level 1 (gentle) or Level 2 (stronger shifting currents).
+   * @param {number} level
+   */
+  setLevel(level) {
+    this.phaseIndex = 0;
+    this.phaseTimer = 0;
+    if (level >= 2) {
+      this.phases = [
+        { name: "Strong West Surge", direction: -1, strength: 1.2, duration: 10 },
+        { name: "Riptide East", direction: 1, strength: 0.95, duration: 8 },
+        { name: "Abyssal West Gale", direction: -1, strength: 1.65, duration: 11 },
+        { name: "Turbulent Eddy", direction: 1, strength: 0.4, duration: 7 },
+      ];
+    } else {
+      this.phases = [
+        { name: "Gentle East Drift", direction: 1, strength: 0.45, duration: 12 },
+        { name: "Calm Atoll Eddy", direction: 1, strength: 0.2, duration: 10 },
+        { name: "Mild West Drift", direction: -1, strength: 0.35, duration: 10 },
+      ];
+    }
+  }
+
+  /**
    * Advance current phase timer and smoothly interpolate current velocity.
    * @param {number} dt - Delta time in seconds
    */

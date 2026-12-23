@@ -91,6 +91,26 @@ export class CapstanSystem {
   }
 
   /**
+   * Configure capstan nodes for Level 1 (2 nodes) or Level 2 (3 interconnected nodes).
+   * @param {number} level
+   */
+  setLevel(level) {
+    if (level >= 2) {
+      this.nodes = [
+        { id: "west", x: 250, y: this.groundY - 48, radius: 28, teeth: 12 },
+        { id: "center", x: 640, y: this.groundY - 58, radius: 30, teeth: 12 },
+        { id: "east", x: 1030, y: this.groundY - 50, radius: 28, teeth: 12 },
+      ];
+    } else {
+      this.nodes = [
+        { id: "west", x: 340, y: this.groundY - 48, radius: 28, teeth: 12 },
+        { id: "east", x: 940, y: this.groundY - 54, radius: 28, teeth: 12 },
+      ];
+    }
+    this.angle = 0;
+    this.angularVelocity = 0;
+  }
+  /**
    * Trigger a ratchet crank impulse on the capstan system.
    */
   crank() {
@@ -173,17 +193,19 @@ export class CapstanSystem {
   }
 
   renderAnchorChains(ctx) {
-    const [west, east] = this.nodes;
-
     // Vertical anchor chains descending into the reef shelf
     for (const node of this.nodes) {
       this.drawChainSegment(ctx, node.x, node.y + 18, node.x, this.groundY + 18, 0, 0);
     }
 
-    // Main catenary anchor chain connecting West and East capstan nodes
+    // Interconnected catenary anchor chains between adjacent capstan nodes
     if (this.isConnected) {
       const sag = (1 - this.tension) * 78;
-      this.drawChainSegment(ctx, west.x, west.y + 6, east.x, east.y + 6, sag, this.chainOffset);
+      for (let i = 0; i < this.nodes.length - 1; i++) {
+        const a = this.nodes[i];
+        const b = this.nodes[i + 1];
+        this.drawChainSegment(ctx, a.x, a.y + 6, b.x, b.y + 6, sag, this.chainOffset);
+      }
     }
   }
 

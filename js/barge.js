@@ -30,6 +30,59 @@ export class BargeSystem {
   }
 
   /**
+   * Configure barges for Level 1 (1 barge) or Level 2 (2 heavier barges).
+   * @param {number} level
+   */
+  setLevel(level) {
+    if (level >= 2) {
+      this.barges = [
+        {
+          id: "leviathan-barge",
+          x: 200,
+          baseY: 215,
+          width: 175,
+          height: 48,
+          mass: 3200,
+          dragCoeff: 1.2,
+          vx: 0,
+          cargoColor: "#ff4d9e",
+          hullColor: "#1e293b",
+          label: "LEVIATHAN-01 (3.2t)",
+        },
+        {
+          id: "abyssal-barge",
+          x: 520,
+          baseY: 305,
+          width: 190,
+          height: 52,
+          mass: 4000,
+          dragCoeff: 1.35,
+          vx: 0,
+          cargoColor: "#00f5d4",
+          hullColor: "#162436",
+          label: "ABYSSAL-02 (4.0t)",
+        },
+      ];
+    } else {
+      this.barges = [
+        {
+          id: "ore-barge",
+          x: 260,
+          baseY: 225,
+          width: 150,
+          height: 44,
+          mass: 1800,
+          dragCoeff: 0.95,
+          vx: 0,
+          cargoColor: "#ffbe0b",
+          hullColor: "#1e293b",
+          label: "ORE-01 (1.8t)",
+        },
+      ];
+    }
+  }
+
+  /**
    * Update barge physics: hauling force from capstan, shifting ocean current, and water resistance.
    * @param {number} dt - Delta time in seconds
    * @param {{isConnected: boolean, tension: number, angularVelocity: number}} capstan

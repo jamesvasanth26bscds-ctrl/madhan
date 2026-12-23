@@ -313,8 +313,9 @@ class Game {
     this.levelComplete = false;
     this.levelFailed = false;
     this.victoryParticles = [];
-    this.barges.barges[0].x = 260;
-    this.barges.barges[0].vx = 0;
+    this.capstan.setLevel(2);
+    this.barges.setLevel(2);
+    this.oceanCurrent.setLevel(2);
     this.crumblingTiles.setActive(true);
     this.tideBarriers.setActive(true);
     this.tutorial.currentStep = 0;
